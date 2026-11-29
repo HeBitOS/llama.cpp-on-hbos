@@ -3523,7 +3523,15 @@ static struct ggml_threadpool * ggml_threadpool_new_impl(
     for (int j = 1; j < tpp->n_threads; j++) {
         ggml_thread_cpumask_next(tpp->cpumask, workers[j].cpumask, tpp->strict_cpu, &cpumask_iter);
 
+#if defined(__linux__) && !defined(__ANDROID__)
+        pthread_attr_t pattr;
+        pthread_attr_init(&pattr);
+        pthread_attr_setstacksize(&pattr, 1024 * 1024);
+        int32_t rc = ggml_thread_create(&workers[j].thrd, &pattr, ggml_graph_compute_secondary_thread, &workers[j]);
+        pthread_attr_destroy(&pattr);
+#else
         int32_t rc = ggml_thread_create(&workers[j].thrd, NULL, ggml_graph_compute_secondary_thread, &workers[j]);
+#endif
         GGML_ASSERT(rc == 0);
     }
 
